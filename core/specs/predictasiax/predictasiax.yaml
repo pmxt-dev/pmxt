@@ -1,0 +1,428 @@
+openapi: 3.1.0
+info:
+  title: PredictAsiaX API (pmxt subset)
+  version: v1
+  description: Subset of https://docs.predictasiax.com/openapi.json used by the pmxt adapter.
+servers:
+- url: https://api.predictasiax.com
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: 'Send `Authorization: Bearer sk_live_*` or an OAuth 2.1 access token. `sk_live_` and OAuth tokens go through
+        the same authenticator; capability is differentiated by tier (`sandbox` / `self_serve` / `read_live` / `trade_capped`
+        / `trade_full` / `genesis` / `partner`). Sandbox and production share the same host and key prefix — the tier flag
+        caps sandbox at $10/order + $100/day.'
+security:
+- bearerAuth: []
+paths:
+  /v1/balance:
+    get:
+      tags:
+      - Portfolio
+      summary: Available USDT balance
+      description: 'Returns platform balance (settled) + pending balance. Auth: bearer.'
+      operationId: getBalance
+  /v1/events:
+    get:
+      security: []
+      tags:
+      - Discovery
+      summary: List events (markets grouped under one question)
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: locale
+        in: query
+        required: false
+        description: Translated titles where available, e.g. `en`, `zh-CN`.
+        schema:
+          type: string
+      operationId: getEvents
+  /v1/events/{id}:
+    get:
+      security: []
+      tags:
+      - Discovery
+      summary: Get one event with all of its markets
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+      operationId: getEventsById
+  /v1/fees/estimate:
+    get:
+      security: []
+      tags:
+      - Revenue
+      summary: Pre-trade 7-actor PAF fee split preview
+      description: 'Returns identical `fee` block shape as post-trade responses — the same
+
+        `splits` (acquisition_builder / execution_builder / operator /
+
+        market_creator / mm_stipend_pool / lp / platform_net), `attribution`,
+
+        `breakdown`, and `ledger_preview` (the exact rows that would be emitted
+
+        to `financial_event` if this fill happened). Powered server-side by the
+
+        PAX Adaptive Fee curve (`computeFeeSplit` in apps/api/src/index.ts) with
+
+        `PAF_BASE_BPS=20`, `PAF_FLOOR_BPS=8`, `PAF_CEILING_BPS=25`. The `splits`
+
+        block retains a legacy `builder_share` alias (= acquisition + execution)
+
+        for backward-compatible UIs.
+
+        '
+      parameters:
+      - name: size
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: 0
+      - name: price
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: 0
+          maximum: 1
+      - name: market_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: side
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'yes'
+          - 'no'
+          - buy
+          - sell
+          description: Trade side. `yes`/`no` picks the outcome; `buy`/`sell` picks the action. Both forms are accepted for
+            backward compatibility.
+      - name: vip_discount
+        in: query
+        required: false
+        schema:
+          type: number
+          minimum: 0
+          maximum: 0.55
+      - name: sharp_multiplier
+        in: query
+        required: false
+        deprecated: true
+        description: Ignored. Accepted for backward compatibility; the fee never depends on who trades beyond the published
+          tier discounts.
+        schema:
+          type: number
+      - name: acquisition_builder_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: execution_builder_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: operator_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: market_creator_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: builder_id
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Price this builder's live builder fee into `additive_fee` and `total_fee`. The response's `builder_fee`
+          echoes the rate and any pending change.
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - taker
+          - maker
+          default: taker
+        description: With builder_id, which of the builder's rates applies.
+      operationId: getFeesEstimate
+  /v1/fills:
+    get:
+      tags:
+      - Orders
+      summary: Your fills, newest first
+      description: 'Every fill of your account''s orders, newest first, however the order was placed (`POST /v1/orders`, `/v1/orders/batch`,
+        `/v1/mm/quotes`), including orders that rested on the book before they filled. `price` is your price per share in
+        your order''s outcome. A trade where you were on both sides is listed once for each side (`role` `maker` and `taker`).
+        Pages are keyset: pass `next_cursor` back as `cursor`; it is null on the last page. Reads the key''s own account only:
+        `on_behalf_of` and a non-zero `subaccount_slot` return `400 NOT_SUPPORTED`. Sandbox keys get their simulated fills
+        (one per filled simulated order, no fee, `is_simulated: true`).'
+      parameters:
+      - name: market_id
+        in: query
+        schema:
+          type: string
+      - name: order_id
+        in: query
+        description: Only the fills of this order.
+        schema:
+          type: string
+      - name: from_ms
+        in: query
+        description: Fills executed at or after this time (epoch ms).
+        schema:
+          type: integer
+      - name: to_ms
+        in: query
+        description: Fills executed before this time (epoch ms).
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: cursor
+        in: query
+        description: '`next_cursor` from the previous page.'
+        schema:
+          type: string
+      security:
+      - bearerAuth:
+        - orders:read
+      operationId: getFills
+  /v1/health:
+    get:
+      tags:
+      - Discovery
+      security: []
+      summary: Health check
+      operationId: getHealth
+  /v1/markets:
+    get:
+      tags:
+      - Discovery
+      security: []
+      summary: List markets
+      operationId: getMarkets
+      description: 'Open markets, newest first. Public: no key needed. Without a credential the request counts against markets:read
+        per client IP address; with one, per key.'
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: 'Case-insensitive text match on id, title, question, category and template id (tickers live in the id:
+          q=btc)'
+      - name: category
+        in: query
+        schema:
+          type: string
+        description: Exact category, case-insensitive (see GET /v1/markets/categories)
+      - name: cursor
+        in: query
+        schema:
+          type: string
+        description: page.next_cursor from the previous page, verbatim
+  /v1/markets/{id}:
+    get:
+      tags:
+      - Discovery
+      security: []
+      summary: Retrieve a market by ID
+      operationId: getMarketsById
+      description: 'One market, open or settled. Public: no key needed.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /v1/markets/{id}/book:
+    get:
+      security: []
+      tags:
+      - Data
+      summary: Both outcome books of a market
+      description: 'Every resting order on the market, both outcomes: `yes` and `no`, each with `bids` and `asks` as `{price,
+        size}` decimal strings, best price first, plus the book `version`. A YES buy also fills against NO bids (at 1 minus
+        the NO price) and a NO buy against YES bids, so read both outcomes to see all the liquidity. No key needed; counts
+        against `markets:read` when sent with one.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Market id from `GET /v1/markets`, e.g. `btc-200k-2026`.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_\-]{2,80}$
+      operationId: getMarketsBook
+  /v1/markets/{id}/price-history:
+    get:
+      security: []
+      tags:
+      - Data
+      summary: Probability time series (range=1h|6h|1d|7d|30d|90d)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      operationId: getMarketsPriceHistory
+  /v1/markets/{id}/trades:
+    get:
+      tags:
+      - Markets
+      summary: A market's trades, newest first
+      operationId: getMarketsTrades
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: cursor
+        in: query
+        schema:
+          type: string
+  /v1/orders:
+    get:
+      tags:
+      - Orders
+      summary: List caller orders (filterable by status)
+      security:
+      - bearerAuth:
+        - orders:read
+      operationId: getOrders
+    post:
+      tags:
+      - Liquidity
+      summary: Submit order (subaccount_slot; on_behalf_of for trading agents)
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-PAX-Order-Sig
+        in: header
+        required: false
+        schema:
+          type: string
+      operationId: postOrders
+  /v1/orders/batch:
+    post:
+      tags:
+      - Liquidity
+      summary: Place up to 20 orders in one request
+      description: 'Places the orders one after another. One failed order does not fail the
+
+        batch: inspect `results[i].ok` per order. 1 to 20 orders; an empty or larger
+
+        batch returns `400 VALIDATION_FAILED`. Needs the `orders:create` scope. Each order counts
+
+        as one against the `orders:create` rate limit; a batch that does not fit in the window is
+
+        refused whole with `429 RATE_LIMITED` and not counted.
+
+        '
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      operationId: postOrdersBatch
+  /v1/orders/cancel-all:
+    post:
+      tags:
+      - Portfolio
+      summary: Cancel every resting order for the caller
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+      operationId: postOrdersCancelAll
+  /v1/orders/{id}:
+    get:
+      tags:
+      - Orders
+      summary: One of your orders by id
+      description: 'The order with this id (the `order_id` returned when it was placed), with the same fields as a `GET /v1/orders`
+        item, wherever it is in its life: resting, filled, cancelled or archived. `404 NOT_FOUND` when the id is not one of
+        your orders. Reads the key''s own account only: `on_behalf_of` and a non-zero `subaccount_slot` return `400 NOT_SUPPORTED`.
+        Sandbox keys read their simulated orders (`sbx_ord_...`).'
+      security:
+      - bearerAuth:
+        - orders:read
+      operationId: getOrdersById
+    delete:
+      tags:
+      - Orders
+      summary: Cancel an open order by ID
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      security:
+      - bearerAuth:
+        - orders:cancel
+      operationId: deleteOrdersById
+  /v1/positions:
+    get:
+      tags:
+      - Portfolio
+      summary: Alias for /v1/portfolio
+      operationId: getPositions

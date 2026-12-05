@@ -15,6 +15,7 @@ import { GeminiTitanExchange } from "../exchanges/gemini-titan";
 import { SuiBetsExchange } from "../exchanges/suibets";
 import { RainExchange } from "../exchanges/rain";
 import { HunchExchange } from "../exchanges/hunch";
+import { PredictAsiaXExchange } from "../exchanges/predictasiax";
 import { MockExchange } from "../exchanges/mock";
 import { Router } from "../router";
 
@@ -176,6 +177,13 @@ export function createExchange(
           (credentials as { walletAddress?: string })?.walletAddress ||
           process.env.HUNCH_WALLET_ADDRESS,
         baseUrl: credentials?.baseUrl || process.env.HUNCH_BASE_URL,
+      });
+    case "predictasiax":
+      return new PredictAsiaXExchange({
+        apiKey: credentials?.apiKey || process.env.PREDICTASIAX_API_KEY,
+        apiSecret: credentials?.apiSecret || process.env.PREDICTASIAX_API_SECRET,
+        apiToken: credentials?.apiToken || process.env.PREDICTASIAX_API_TOKEN,
+        baseUrl: credentials?.baseUrl || process.env.PREDICTASIAX_BASE_URL,
       });
     case "mock":
       return new MockExchange();

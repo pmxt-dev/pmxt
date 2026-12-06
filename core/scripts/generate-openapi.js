@@ -992,6 +992,7 @@ function buildCapabilityMap() {
         suibets: new pmxt.SuiBets(),
         rain: new pmxt.Rain(),
         hunch: new pmxt.Hunch(),
+        predictasiax: new pmxt.PredictAsiaX(),
         router: new pmxt.Router({ apiKey: '_' }),
     };
 
@@ -2707,7 +2708,7 @@ function buildSpec(methodSpecs) {
           name: 'exchange',
           schema: {
             type: 'string',
-            enum: ['polymarket', 'kalshi', 'kalshi-demo', 'limitless', 'probable', 'baozi', 'myriad', 'opinion', 'metaculus', 'smarkets', 'polymarket_us', 'gemini-titan', 'hyperliquid', 'suibets', 'rain', 'hunch', 'mock', 'router'],
+            enum: ['polymarket', 'kalshi', 'kalshi-demo', 'limitless', 'probable', 'baozi', 'myriad', 'opinion', 'metaculus', 'smarkets', 'polymarket_us', 'gemini-titan', 'hyperliquid', 'suibets', 'rain', 'hunch', 'predictasiax', 'mock', 'router'],
           },
           required: true,
           description: 'The prediction market exchange to target.',
@@ -2770,6 +2771,9 @@ const EXCHANGE_OVERRIDES = {
     },
     suibets: {
         className: 'SuiBets',
+    },
+    predictasiax: {
+        className: 'PredictAsiaX',
     },
     myriad: {
         paramAliases: { private_key: 'wallet_address' },

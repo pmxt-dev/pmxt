@@ -232,6 +232,7 @@ paths:
               - suibets
               - rain
               - hunch
+              - predictasiax
               - router
           required: true
           description: The prediction market exchange to target.
@@ -453,6 +454,7 @@ paths:
               - suibets
               - rain
               - hunch
+              - predictasiax
               - router
           required: true
           description: The prediction market exchange to target.
@@ -926,6 +928,7 @@ paths:
               - hyperliquid
               - rain
               - hunch
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -999,6 +1002,7 @@ paths:
               - suibets
               - rain
               - hunch
+              - predictasiax
               - router
           required: true
           description: The prediction market exchange to target.
@@ -1079,6 +1083,7 @@ paths:
               - kalshi-demo
               - hyperliquid
               - rain
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
       requestBody:
@@ -1138,6 +1143,7 @@ paths:
               - hyperliquid
               - rain
               - hunch
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -1205,6 +1211,7 @@ paths:
               - gemini-titan
               - rain
               - hunch
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
       requestBody:
@@ -1363,6 +1370,7 @@ paths:
               - hyperliquid
               - gemini-titan
               - rain
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
       requestBody:
@@ -1414,6 +1422,7 @@ paths:
               - smarkets
               - polymarket_us
               - rain
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -1457,6 +1466,7 @@ paths:
               - hyperliquid
               - gemini-titan
               - rain
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -1500,6 +1510,7 @@ paths:
               - polymarket_us
               - hyperliquid
               - rain
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -1573,6 +1584,7 @@ paths:
               - hyperliquid
               - gemini-titan
               - rain
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -1639,6 +1651,7 @@ paths:
               - smarkets
               - hyperliquid
               - gemini-titan
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -1713,6 +1726,7 @@ paths:
               - suibets
               - rain
               - hunch
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -1757,6 +1771,7 @@ paths:
               - hyperliquid
               - rain
               - hunch
+              - predictasiax
           required: true
           description: The prediction market exchange to target.
         - in: query
@@ -3118,6 +3133,7 @@ components:
           - suibets
           - rain
           - hunch
+          - predictasiax
           - mock
           - router
       required: true
@@ -5057,6 +5073,25 @@ x-sdk-constructors:
         tsName: privateKey
         type: string
         description: Private key for authentication
+  predictasiax:
+    className: PredictAsiaX
+    params:
+      - name: pmxt_api_key
+        tsName: pmxtApiKey
+        type: string
+        description: PMXT API key for hosted access
+      - name: api_key
+        tsName: apiKey
+        type: string
+        description: API key for authentication
+      - name: api_token
+        tsName: apiToken
+        type: string
+        description: API token for authentication
+      - name: api_secret
+        tsName: apiSecret
+        type: string
+        description: API secret for authentication
   mock:
     className: Mock
     params:

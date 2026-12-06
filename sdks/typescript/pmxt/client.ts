@@ -3730,6 +3730,25 @@ export class Hunch extends Exchange {
 }
 
 /**
+ * PredictAsiaX exchange client.
+ *
+ * Binary YES/NO prediction markets settled in USDT, traded on one order book per market.
+ * Market data needs no key; trading takes `apiKey` (the api_... key id) and
+ * `apiSecret` (the sk_live_... key), used to sign each request with HMAC-SHA256.
+ *
+ * @example
+ * ```typescript
+ * const pax = new PredictAsiaX({ apiKey: "api_...", apiSecret: "sk_live_..." });
+ * const markets = await pax.fetchMarkets();
+ * ```
+ */
+export class PredictAsiaX extends Exchange {
+    constructor(options: ExchangeOptions = {}) {
+        super("predictasiax", options);
+    }
+}
+
+/**
  * Mock exchange client.
  *
  * Offline deterministic exchange for testing and development.

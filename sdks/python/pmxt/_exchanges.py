@@ -698,6 +698,56 @@ class Hunch(Exchange):
         )
 
 
+class PredictAsiaX(Exchange):
+    """PredictAsiaX exchange client."""
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        api_token: Optional[str] = None,
+        api_secret: Optional[str] = None,
+        base_url: Optional[str] = None,
+        auto_start_server: Optional[bool] = None,
+        pmxt_api_key: Optional[str] = None,
+        wallet_address: Optional[str] = None,
+        signer: Optional[object] = None,
+        websocket: Optional[dict] = None,
+    ) -> None:
+        """
+        Initialize PredictAsiaX client.
+
+        Args:
+            api_key: API key for authentication (optional)
+            api_token: API token for authentication (optional)
+            api_secret: API secret for authentication (optional)
+            base_url: Base URL of the PMXT sidecar server
+            auto_start_server: Automatically start server if not running (default: True)
+            pmxt_api_key: Hosted PMXT API key (optional; enables hosted mode)
+            wallet_address: Wallet address for hosted reads/writes (optional)
+            signer: Custom signer for hosted writes (optional)
+            websocket: WebSocket transport configuration dict (optional)
+        """
+        super().__init__(
+            exchange_name="predictasiax",
+            api_key=api_key,
+            api_token=api_token,
+            base_url=base_url,
+            auto_start_server=auto_start_server,
+            pmxt_api_key=pmxt_api_key,
+            wallet_address=wallet_address,
+            signer=signer,
+            websocket=websocket,
+        )
+
+        self.api_secret = api_secret
+
+    def _get_credentials_dict(self) -> Optional[Dict[str, Any]]:
+        creds = super()._get_credentials_dict() or {}
+        if self.api_secret:
+            creds["apiSecret"] = self.api_secret
+        return creds if creds else None
+
+
 class Mock(Exchange):
     """Mock exchange client."""
 

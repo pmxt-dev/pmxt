@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_FLOOR, Decimal, InvalidOperation
 from typing import Any, Callable, Mapping, Sequence
 
 try:
@@ -433,10 +433,18 @@ def _validate_polymarket_buy_economics(
     if order_type == "limit":
         # Limit BUY: amount is shares, max_cost_usdc ceiling >= shares * price.
         # Server may add a slippage buffer; validator only checks the floor.
+        # Compute in Decimal rather than IEEE-754 float (e.g. 3.0 * 0.1 ==
+        # 0.30000000000000004 would otherwise fail the 6-decimal grid check).
         price = _value(build_request, "price")
         if price is _MISSING or price is None:
             _economic_fail("price missing for limit order")
-        expected = _to_6dec(float(amount) * float(price), "max_cost_usdc")
+        shares_6dec = _to_6dec(amount, "amount")
+        price_dec = _decimal(price, "price", _economic_fail)
+        if price_dec <= Decimal("0"):
+            _economic_fail(f"price expected > 0 got {price_dec}")
+        expected = int(
+            (Decimal(shares_6dec) * price_dec).to_integral_value(rounding=ROUND_FLOOR)
+        )
         if actual < expected:
             _economic_fail(f"max_cost_usdc expected >= {expected} got {actual}")
     else:

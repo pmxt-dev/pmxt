@@ -196,6 +196,8 @@ class FeedClient:
 
         if not body.get("success"):
             raise PmxtError(f"Feed API error: {body.get('error', 'unknown')}")
+        if "data" not in body:
+            raise PmxtError("Feed API error: response is missing 'data'")
         return body["data"]
 
     @staticmethod

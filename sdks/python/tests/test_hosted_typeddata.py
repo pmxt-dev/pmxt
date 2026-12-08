@@ -765,3 +765,65 @@ def test_to_6dec_converts_without_float_drift(amount: float | str, expected: int
 def test_to_6dec_rejects_more_than_six_decimals() -> None:
     with pytest.raises(InvalidOrder):
         to_6dec(0.1234567)
+
+
+@pytest.mark.parametrize(
+    ("amount", "price", "signed_max_cost_usdc"),
+    (
+        # IEEE-754 float(3) * float(0.1) == 0.30000000000000004 previously failed 6-dec grid
+        (3, 0.1, 300_000),
+        (7, 0.1, 700_000),
+        # 4-decimal share size on a 0.001-tick market (10.1234 * 0.543 = 5.4970062 USDC)
+        (10.1234, 0.543, 5_497_006),
+        (10.1234, 0.543, 5_550_000),
+    ),
+)
+def test_validate_economics_accepts_polymarket_limit_buy_without_float_drift(
+    amount: float,
+    price: float,
+    signed_max_cost_usdc: int,
+) -> None:
+    fixture = _fixture("polymarket_buy")
+    build_request = {
+        **_copy(fixture["build_request"]),
+        "order_type": "limit",
+        "denom": "shares",
+        "amount": amount,
+        "price": price,
+    }
+    response = _with_response_field(
+        fixture["build_response"],
+        "maxCostUsdc",
+        "max_cost_usdc",
+        signed_max_cost_usdc,
+    )
+
+    validate_economics(
+        route=fixture["route"],
+        build_request=build_request,
+        build_response=response,
+    )
+
+
+def test_validate_economics_rejects_underfunded_polymarket_limit_buy() -> None:
+    fixture = _fixture("polymarket_buy")
+    build_request = {
+        **_copy(fixture["build_request"]),
+        "order_type": "limit",
+        "denom": "shares",
+        "amount": 3,
+        "price": 0.1,
+    }
+    response = _with_response_field(
+        fixture["build_response"],
+        "maxCostUsdc",
+        "max_cost_usdc",
+        299_999,
+    )
+
+    with pytest.raises(InvalidSignature, match="max_cost_usdc expected >= 300000"):
+        validate_economics(
+            route=fixture["route"],
+            build_request=build_request,
+            build_response=response,
+        )

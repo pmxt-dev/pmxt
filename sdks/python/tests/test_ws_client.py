@@ -193,3 +193,67 @@ def test_connect_retries_transient_handshake_failures(monkeypatch):
 
     assert attempts["count"] == 3
     assert client._ws is not None
+
+
+def test_subscribe_reconnects_and_resubscribes_after_disconnect(monkeypatch):
+    import json
+    import pytest
+    from pmxt.errors import PmxtError
+
+    sockets = []
+
+    class ScriptedWebSocket:
+        def __init__(self):
+            self.idx = len(sockets)
+            self.sent = []
+            self._frames = []
+            self._ready = threading.Event()
+            sockets.append(self)
+
+        def settimeout(self, _timeout):
+            return None
+
+        def send(self, payload):
+            msg = json.loads(payload)
+            self.sent.append(msg)
+            if self.idx == 0:
+                # First connection drops immediately after subscribing
+                self._frames.append("")
+            else:
+                # Reconnected socket delivers fresh book snapshot
+                self._frames.append(
+                    json.dumps(
+                        {
+                            "event": "data",
+                            "id": msg["id"],
+                            "symbol": "tok-1",
+                            "data": {"seq": 42},
+                        }
+                    )
+                )
+            self._ready.set()
+
+        def recv(self):
+            self._ready.wait(timeout=2.0)
+            self._ready.clear()
+            if self._frames:
+                return self._frames.pop(0)
+            return ""
+
+        def close(self):
+            self._ready.set()
+
+    monkeypatch.setitem(sys.modules, "websocket", types.SimpleNamespace(WebSocket=ScriptedWebSocket))
+    monkeypatch.setattr(ws_client, "_connect_websocket", lambda _ws, _url, timeout: None)
+
+    client = SidecarWsClient("http://localhost:3847")
+    with pytest.raises(PmxtError, match="WebSocket connection closed"):
+        client.subscribe("polymarket", "watchOrderBook", ["tok-1"], timeout=1.0)
+
+    # Next subscribe() must open a new WebSocket and send a fresh subscribe frame
+    data = client.subscribe("polymarket", "watchOrderBook", ["tok-1"], timeout=1.0)
+    assert data == {"seq": 42}
+    assert len(sockets) == 2
+    assert len(sockets[1].sent) == 1
+    assert sockets[1].sent[0]["action"] == "subscribe"
+    client.close()

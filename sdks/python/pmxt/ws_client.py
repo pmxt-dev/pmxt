@@ -196,7 +196,9 @@ class SidecarWsClient:
                 break
 
         self._closed = True
-        # Wake all pending subscribers so they fail fast instead of timing out
+        # Wake all pending subscribers so they fail fast instead of timing out,
+        # and clear active subscription mappings so subsequent subscribe() calls
+        # reconnect and re-send their subscribe frames on a fresh socket.
         error_msg = disconnect_error or "WebSocket connection closed"
         with self._lock:
             for request_id, sub in list(self._subscriptions.items()):
@@ -204,6 +206,8 @@ class SidecarWsClient:
                     self._enqueue_data_locked(request_id, {
                         "_error": {"message": error_msg}
                     })
+            self._active_subs.clear()
+            self._subscriptions.clear()
 
     def _dispatch(self, msg: Dict[str, Any]) -> None:
         """Route an incoming server message to the matching subscription."""
@@ -309,9 +313,9 @@ class SidecarWsClient:
             sub_key = f"{method}:{first_arg}"
 
         with self._lock:
-            # Reuse existing subscription if one is live
+            # Reuse existing subscription if one is live on an open connection
             existing_id = self._active_subs.get(sub_key)
-            if existing_id and existing_id in self._subscriptions:
+            if not self._closed and existing_id and existing_id in self._subscriptions:
                 sub = self._subscriptions[existing_id]
             else:
                 self._ensure_connected()
@@ -401,6 +405,8 @@ class SidecarWsClient:
                 logging.warning("WebSocket close error: %s", e)
             self._ws = None
         with self._lock:
+            self._active_subs.clear()
+            self._subscriptions.clear()
             self._data_queues.clear()
             self._data_store.clear()
 

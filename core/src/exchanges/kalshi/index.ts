@@ -337,6 +337,7 @@ export class KalshiExchange extends PredictionMarketExchange {
         if (params?.since) queryParams.min_ts = Math.floor(params.since.getTime() / 1000);
         if (params?.until) queryParams.max_ts = Math.floor(params.until.getTime() / 1000);
         if (params?.limit) queryParams.limit = params.limit;
+        if (params?.cursor) queryParams.cursor = params.cursor;
 
         const historicalParams = { ...queryParams };
         delete historicalParams.min_ts;

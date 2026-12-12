@@ -1,3 +1,4 @@
+import { KalshiExchange } from '../../src/exchanges/kalshi';
 import { KalshiFetcher } from '../../src/exchanges/kalshi/fetcher';
 
 function buildEvents(count: number, offset = 0) {
@@ -167,6 +168,43 @@ describe('Kalshi cursor pagination', () => {
         expect(events).toHaveLength(1);
         expect(calls).toEqual([
             { limit: 1, with_nested_markets: true, status: 'open' },
+        ]);
+    });
+});
+
+describe('Kalshi order history pagination', () => {
+    class TestExchange extends KalshiExchange {
+        readonly calls: unknown[] = [];
+
+        protected async callApi(operation: string, params?: Record<string, any> | any[]) {
+            this.calls.push({ operation, params });
+            return { orders: [] };
+        }
+    }
+
+    it('forwards the cursor to both order requests and keeps min_ts live-only', async () => {
+        const exchange = new TestExchange();
+        await exchange.fetchAllOrders({
+            marketId: 'TEST',
+            since: new Date(10000),
+            until: new Date(20000),
+            limit: 5,
+            cursor: 'page+2=',
+        });
+
+        const common = { ticker: 'TEST', max_ts: 20, limit: 5, cursor: 'page+2=' };
+        expect(exchange.calls).toEqual([
+            { operation: 'GetOrders', params: { ...common, min_ts: 10 } },
+            { operation: 'GetHistoricalOrders', params: common },
+        ]);
+    });
+
+    it('omits the cursor on the first page', async () => {
+        const exchange = new TestExchange();
+        await exchange.fetchAllOrders();
+        expect(exchange.calls).toEqual([
+            { operation: 'GetOrders', params: {} },
+            { operation: 'GetHistoricalOrders', params: {} },
         ]);
     });
 });

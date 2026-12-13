@@ -395,6 +395,12 @@ export interface ExchangeCredentials {
     // Polymarket-specific L2 fields
     signatureType?: number | string;  // 0 = EOA, 1 = Poly Proxy, 2 = Gnosis Safe (Can also use 'eoa', 'polyproxy', 'gnosis_safe')
     funderAddress?: string;  // The address funding the trades (defaults to signer address)
+    /** Optional opt-in Polymarket V2 bytes32 builder code (unset by default = zero silent attribution) */
+    builderCode?: string;
+    /** Optional opt-in non-custodial remote builder signing URL (or set POLY_BUILDER_SIGNING_URL) */
+    remoteBuilderSigningUrl?: string;
+    /** Optional Bearer token for remoteBuilderSigningUrl (or set POLY_BUILDER_SIGNING_TOKEN) */
+    remoteBuilderSigningToken?: string;
 
     // Limitless: wallet address for delegated signing profile lookup
     walletAddress?: string;

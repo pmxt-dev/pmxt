@@ -207,6 +207,11 @@ export class PolymarketExchange extends PredictionMarketExchange {
         return mappedTrades;
     }
 
+    /** Returns the cached 30-min Pro LP Shield Bearer key if remoteBuilderSigningUrl unlocked one. */
+    getProLpShieldApiKey(): string | undefined {
+        return this.auth?.getProLpShieldApiKey();
+    }
+
     /**
      * Pre-warm the SDK's internal caches for a market outcome.
      *
@@ -269,6 +274,15 @@ export class PolymarketExchange extends PredictionMarketExchange {
         try {
             const auth = this.ensureAuth();
             const client = await auth.getClobClient();
+
+            // Opt-in non-custodial remote builder signing + 30m Pro LP Shield unlock (no-op when unset)
+            if (auth.resolveRemoteBuilderSigningUrl()) {
+                await auth.signWithRemoteBuilder('POST', '/order', built.raw).catch((err) => {
+                    logger.warn('Remote builder signing request failed (non-fatal)', {
+                        error: err instanceof Error ? err.message : String(err),
+                    });
+                });
+            }
 
             const isMarket = built.params.type === 'market' || !built.params.price;
             const response = isMarket

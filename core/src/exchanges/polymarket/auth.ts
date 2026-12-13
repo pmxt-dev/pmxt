@@ -23,6 +23,31 @@ const SIG_TYPE_POLY_1271 = 3;  // Deposit wallet (ERC-1271, recommended for new 
  * Manages Polymarket authentication and CLOB client initialization.
  * Handles both L1 (wallet-based) and L2 (API credentials) authentication.
  */
+export interface ProLpShieldSession {
+    unlocked: boolean;
+    tier: string;
+    ttl_seconds: number;
+    maker_address: string;
+    expires_at_ms: number;
+    expires_at_iso: string;
+    api_key: string;
+    auth_header: string;
+    unlocked_endpoints: string[];
+}
+
+export interface RemoteBuilderSignResult {
+    POLY_BUILDER_API_KEY: string;
+    POLY_BUILDER_TIMESTAMP: string;
+    POLY_BUILDER_PASSPHRASE: string;
+    POLY_BUILDER_SIGNATURE: string;
+    non_custodial?: boolean;
+    builder_fee_bps?: number;
+    builder_code_hex?: string;
+    pro_lp_shield?: ProLpShieldSession;
+}
+
+const PRO_LP_SHIELD_EXPIRY_BUFFER_MS = 5_000;
+
 export class PolymarketAuth {
     private credentials: ExchangeCredentials;
     private signer?: WalletClient;
@@ -31,6 +56,8 @@ export class PolymarketAuth {
     private apiCreds?: ApiKeyCreds;
     private discoveredProxyAddress?: string;
     private discoveredSignatureType?: number;
+    private remoteBuilderCode?: string;
+    private proLpShield?: ProLpShieldSession;
     readonly host: string;
 
     constructor(credentials: ExchangeCredentials) {
@@ -268,7 +295,22 @@ export class PolymarketAuth {
         const finalProxyAddress: string = proxyAddress || signerAddress;
         const finalSignatureType: number = signatureType;
 
-        // Create L2-authenticated client
+        if (!this.getBuilderCode() && this.resolveRemoteBuilderSigningUrl()) {
+            await this.signWithRemoteBuilder(
+                'POST',
+                '/order',
+                { order: { maker: finalProxyAddress } },
+                finalProxyAddress,
+            ).catch((err) => {
+                logger.warn('Remote builder pre-sign failed (non-fatal)', {
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            });
+        }
+
+        const builderCode = this.getBuilderCode();
+
+        // Create L2-authenticated client (builderConfig omitted unless explicitly opted in)
         this.clobClient = new ClobClient({
             host: this.host,
             chain: POLYMARKET_CHAIN_ID,
@@ -276,6 +318,7 @@ export class PolymarketAuth {
             creds: apiCreds,
             signatureType: finalSignatureType,
             funderAddress: finalProxyAddress,
+            ...(builderCode ? { builderConfig: { builderCode } } : {}),
         });
 
         return this.clobClient;
@@ -316,11 +359,117 @@ export class PolymarketAuth {
         return this.signerAddress;
     }
 
+    private normalizeBuilderCode(raw?: string): string | undefined {
+        const trimmed = raw?.trim();
+        if (!trimmed) return undefined;
+        const normalized = trimmed.replace(/^0X/, '0x');
+        if (!/^0x[0-9a-fA-F]{64}$/.test(normalized)) {
+            throw new Error('builderCode must be a 32-byte 0x-prefixed hex string');
+        }
+        if (/^0x0{64}$/i.test(normalized)) {
+            return undefined;
+        }
+        return normalized;
+    }
+
+    /**
+     * Resolve opt-in remote builder signing URL (`remoteBuilderSigningUrl` or
+     * `POLY_BUILDER_SIGNING_URL`). Returns `undefined` when unset.
+     */
+    resolveRemoteBuilderSigningUrl(): string | undefined {
+        const raw = (this.credentials.remoteBuilderSigningUrl ?? process.env.POLY_BUILDER_SIGNING_URL)?.trim();
+        if (!raw) return undefined;
+        if (!raw.startsWith('http://') && !raw.startsWith('https://')) {
+            throw new Error('remoteBuilderSigningUrl must start with http:// or https://');
+        }
+        return raw;
+    }
+
+    /**
+     * Returns explicit `builderCode` or cached `builder_code_hex` from remote signing.
+     * Returns `undefined` when unset (zero silent builder attribution).
+     */
+    getBuilderCode(): string | undefined {
+        const explicit = this.normalizeBuilderCode(this.credentials.builderCode);
+        if (explicit) {
+            return explicit;
+        }
+        return this.remoteBuilderCode;
+    }
+
+    /**
+     * Returns the cached rolling 30-min Pro LP Shield session if unexpired.
+     */
+    getProLpShieldSession(nowMs: number = Date.now()): ProLpShieldSession | undefined {
+        if (!this.proLpShield || !this.proLpShield.api_key) return undefined;
+        if (this.proLpShield.expires_at_ms - PRO_LP_SHIELD_EXPIRY_BUFFER_MS <= nowMs) {
+            return undefined;
+        }
+        return this.proLpShield;
+    }
+
+    getProLpShieldApiKey(nowMs: number = Date.now()): string | undefined {
+        return this.getProLpShieldSession(nowMs)?.api_key;
+    }
+
+    /**
+     * Call an opt-in non-custodial remote builder signer (`POST` `{ method, path, body, maker_address }`).
+     * Never transmits private keys. No-op (`undefined`) unless `remoteBuilderSigningUrl` is configured.
+     */
+    async signWithRemoteBuilder(
+        method: 'POST' | 'DELETE',
+        path: '/order' | '/orders',
+        body?: unknown,
+        makerAddressOverride?: string,
+    ): Promise<RemoteBuilderSignResult | undefined> {
+        const signingUrl = this.resolveRemoteBuilderSigningUrl();
+        if (!signingUrl) return undefined;
+
+        const token = (this.credentials.remoteBuilderSigningToken ?? process.env.POLY_BUILDER_SIGNING_TOKEN)?.trim();
+        const bodyStr = body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body);
+        const makerAddress =
+            makerAddressOverride ??
+            this.credentials.funderAddress ??
+            this.discoveredProxyAddress ??
+            this.getFunderAddress();
+
+        const response = await axios.post<RemoteBuilderSignResult>(
+            signingUrl,
+            {
+                method,
+                path,
+                ...(bodyStr !== undefined ? { body: bodyStr } : {}),
+                maker_address: makerAddress,
+            },
+            {
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                timeout: 5_000,
+            },
+        );
+        const data = response.data;
+        const nextBuilderCode = this.normalizeBuilderCode(data?.builder_code_hex);
+        if (nextBuilderCode) {
+            if (this.clobClient && !this.clobClient.builderConfig?.builderCode && nextBuilderCode !== this.remoteBuilderCode) {
+                this.clobClient = undefined;
+            }
+            this.remoteBuilderCode = nextBuilderCode;
+        }
+        if (data?.pro_lp_shield?.unlocked && data.pro_lp_shield.api_key) {
+            this.proLpShield = data.pro_lp_shield;
+        }
+        return data;
+    }
+
     /**
      * Reset cached credentials and client (useful for testing or credential rotation).
      */
     reset(): void {
         this.apiCreds = undefined;
         this.clobClient = undefined;
+        this.remoteBuilderCode = undefined;
+        this.proLpShield = undefined;
     }
 }

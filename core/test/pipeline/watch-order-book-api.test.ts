@@ -10,6 +10,7 @@ function read(relativePath: string): string {
 const orderBookStreamingVenues = [
     'polymarket',
     'kalshi',
+    'kalshi-demo',
     'limitless',
     'opinion',
     'polymarket_us',
@@ -24,6 +25,7 @@ const orderBookStreamingVenues = [
 const tradeStreamingVenues = [
     'polymarket',
     'kalshi',
+    'kalshi-demo',
     'limitless',
     'opinion',
     'polymarket_us',

@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { ServerManager } from "../pmxt/server-manager";
+import { findDevCorePackageJson, ServerManager } from "../pmxt/server-manager";
 
 function okHealthResponse(): Response {
   return new Response(JSON.stringify({ status: "ok" }), {
@@ -46,5 +46,40 @@ describe("ServerManager lock ownership", () => {
       });
       expect(fetchSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("findDevCorePackageJson", () => {
+  let repo: string;
+
+  beforeEach(() => {
+    repo = mkdtempSync(join(tmpdir(), "pmxt-ts-monorepo-"));
+  });
+
+  afterEach(() => {
+    rmSync(repo, { recursive: true, force: true });
+  });
+
+  function writeCorePackageJson(dir: string, name: string): string {
+    const path = join(dir, "core", "package.json");
+    mkdirSync(join(dir, "core"), { recursive: true });
+    writeFileSync(path, JSON.stringify({ name, version: "1.2.3" }));
+    return path;
+  }
+
+  it.each([
+    ["source", "sdks/typescript/pmxt"],
+    ["CommonJS build", "sdks/typescript/dist/pmxt"],
+    ["ESM build", "sdks/typescript/dist/esm/pmxt"],
+  ])("finds the monorepo core package from the %s directory", (_name, dir) => {
+    const expected = writeCorePackageJson(repo, "pmxt-core");
+
+    expect(findDevCorePackageJson(join(repo, dir))).toBe(expected);
+  });
+
+  it("ignores an unrelated core package", () => {
+    writeCorePackageJson(repo, "some-other-core");
+
+    expect(findDevCorePackageJson(join(repo, "node_modules/pmxtjs/dist/pmxt"))).toBeUndefined();
   });
 });

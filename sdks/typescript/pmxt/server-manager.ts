@@ -24,6 +24,24 @@ interface ServerLockInfo {
     timestamp: number;
 }
 
+/**
+ * Find the monorepo's own `core/package.json` by walking up from `startDir`.
+ *
+ * The depth is not fixed: this file runs from `pmxt/` as source, but from
+ * `dist/pmxt/` or `dist/esm/pmxt/` once compiled.
+ */
+export function findDevCorePackageJson(startDir: string): string | undefined {
+    let dir = startDir;
+    while (dirname(dir) !== dir) {
+        dir = dirname(dir);
+        const candidate = join(dir, 'core', 'package.json');
+        if (existsSync(candidate) && JSON.parse(readFileSync(candidate, 'utf-8')).name === 'pmxt-core') {
+            return candidate;
+        }
+    }
+    return undefined;
+}
+
 export class ServerManager {
     private baseUrl: string;
     private maxRetries: number;
@@ -252,10 +270,7 @@ export class ServerManager {
                 corePackageJsonPath = require.resolve('pmxt-core/package.json');
             } catch {
                 // 2. Try dev path (Monorepo)
-                const devPath = join(dirname(__dirname), '../../core/package.json');
-                if (existsSync(devPath)) {
-                    corePackageJsonPath = devPath;
-                }
+                corePackageJsonPath = findDevCorePackageJson(__dirname);
             }
 
             if (corePackageJsonPath && existsSync(corePackageJsonPath)) {

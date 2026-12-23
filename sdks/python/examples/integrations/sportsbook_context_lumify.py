@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
     requests = None  # type: ignore
 
 
-LUMIFY_BASE = "https://lumify.ai"
+LUMIFY_BASE = "https://settlesports.com"
 
 
 def _pmxt_clients(api_key: str | None):
@@ -57,7 +57,7 @@ def fetch_lumify_context(query: str, limit: int = 3):
 
     key = os.environ.get("LUMIFY_API_KEY")
     if not key:
-        print("LUMIFY_API_KEY unset — skipping sportsbook context (get a free key at https://lumify.ai/docs/ai)")
+        print("LUMIFY_API_KEY unset — skipping sportsbook context (get a free key at https://settlesports.com/docs/ai)")
         return None
 
     headers = {"Authorization": f"Bearer {key}", "User-Agent": "pmxt-example-sportsbook-context/0.1"}

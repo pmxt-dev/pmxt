@@ -2,7 +2,7 @@
 
 ### Added
 
-- **`docs(guides)`: sportsbook context for sports markets.** New guide + Python example showing a read-only compose of PMXT prediction-market data with Lumify sportsbook odds/intelligence for sports trading agents (`docs/guides/sportsbook-context.mdx`, `sdks/python/examples/integrations/`).
+- **`docs(guides)`: sportsbook context for sports markets.** New guide + Python example showing a read-only compose of PMXT prediction-market data with SettleSports (formerly Lumify) sportsbook odds/intelligence for sports trading agents (`docs/guides/sportsbook-context.mdx`, `sdks/python/examples/integrations/`).
 
 # Changelog
 

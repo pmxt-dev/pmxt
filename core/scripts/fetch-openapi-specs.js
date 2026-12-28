@@ -59,6 +59,12 @@ const SPECS = [
         outFile: path.resolve(__dirname, '../src/exchanges/opinion/api.ts'),
         exportName: 'opinionApiSpec',
     },
+    {
+        name: 'predictasiax',
+        localFile: path.resolve(__dirname, '../specs/predictasiax/predictasiax.yaml'),
+        outFile: path.resolve(__dirname, '../src/exchanges/predictasiax/api.ts'),
+        exportName: 'predictasiaxApiSpec',
+    },
 ];
 
 function fetch(url) {

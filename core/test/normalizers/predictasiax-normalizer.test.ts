@@ -28,7 +28,6 @@ import {
     intervalToMs,
     isOnTickGrid,
     parseOutcomeId,
-    priceHistoryRangeFor,
     sideOf,
     toDecimalString,
     toOutcomeId,
@@ -152,13 +151,11 @@ describe('PredictAsiaX utils', () => {
         expect(toDecimalString(0.1 + 0.2, 4)).toBe('0.3');
     });
 
-    it('parses resolutions and picks the covering history range', () => {
+    it('parses the resolutions the venue serves', () => {
         expect(intervalToMs('15m')).toBe(900_000);
         expect(intervalToMs('1d')).toBe(86_400_000);
         expect(() => intervalToMs('1w')).toThrow(ValidationError);
-        expect(priceHistoryRangeFor(30 * 60_000)).toBe('1h');
-        expect(priceHistoryRangeFor(2 * 86_400_000)).toBe('7d');
-        expect(priceHistoryRangeFor(400 * 86_400_000)).toBe('90d');
+        expect(() => intervalToMs('2h')).toThrow(ValidationError);
     });
 });
 
@@ -365,26 +362,11 @@ describe('PredictAsiaXNormalizer', () => {
         });
     });
 
-    describe('normalizeOHLCV', () => {
-        const points = [
-            { time: 60_000, probability: 0.4 },
-            { time: 90_000, probability: 0.6 },
-            { time: 100_000, probability: 0.5 },
-            { time: 130_000, probability: 0.45 },
-        ];
-
-        it('buckets YES prices into candles', () => {
-            const candles = normalizer.normalizeOHLCV(points, 'yes', 60_000);
-            expect(candles).toEqual([
-                { timestamp: 60_000, open: 0.4, high: 0.6, low: 0.4, close: 0.5 },
-                { timestamp: 120_000, open: 0.45, high: 0.45, low: 0.45, close: 0.45 },
-            ]);
-        });
-
-        it('complements for NO', () => {
-            const candles = normalizer.normalizeOHLCV(points, 'no', 60_000);
-            expect(candles[0]).toEqual({ timestamp: 60_000, open: 0.6, high: 0.6, low: 0.4, close: 0.5 });
-        });
+    it('maps candles with their volume', () => {
+        const row = { start_ms: 1796428800000, open: '0.09', high: '0.98', low: '0.02', close: '0.96', volume: '20022', volume_usdt: '12535.201', trades: 1154 };
+        expect(normalizer.normalizeOHLCV([row])).toEqual([
+            { timestamp: 1796428800000, open: 0.09, high: 0.98, low: 0.02, close: 0.96, volume: 20022 },
+        ]);
     });
 });
 
@@ -470,6 +452,42 @@ describe('PredictAsiaXExchange', () => {
         expect(exchange.has.createOrder).toBe(true);
         expect(exchange.has.watchOrderBook).toBe(true);
         expect(exchange.has.fetchSeries).toBe(false);
+    });
+
+    it('reads the market list to its last page', async () => {
+        const exchange = new PredictAsiaXExchange();
+        const callApi = jest.fn().mockImplementation(async (_op: string, q: any) => {
+            const page = Number(q.cursor ?? 0);
+            return { data: { markets: [{ id: `m${page}` }], page: { next_cursor: page < 53 ? String(page + 1) : null } } };
+        });
+        (exchange as any).fetcher.ctx.callApi = callApi;
+        const rows = await (exchange as any).fetcher.fetchRawMarkets();
+        expect(rows).toHaveLength(54);
+        expect(callApi).toHaveBeenCalledTimes(54);
+        callApi.mockClear();
+        await (exchange as any).fetcher.fetchRawMarkets({}, 3);
+        expect(callApi).toHaveBeenCalledTimes(3);
+    });
+
+    it('reads candles in calls of at most 1000 buckets', async () => {
+        const exchange = new PredictAsiaXExchange();
+        const callApi = jest.fn().mockImplementation(async (_op: string, q: any) => ({
+            data: { candles: [{ start_ms: q.start_ms ?? 0, open: '0.4', high: '0.5', low: '0.4', close: '0.5', volume: '3' }] },
+        }));
+        (exchange as any).fetcher.ctx.callApi = callApi;
+        const start = 1796428800000;
+        const candles = await exchange.fetchOHLCV('m1:no', {
+            resolution: '1m', start: new Date(start + 5), end: new Date(start + 1500 * 60_000),
+        });
+        expect(candles.map((c) => c.timestamp)).toEqual([start, start + 1000 * 60_000]);
+        expect(callApi.mock.calls.map((c) => c[1])).toEqual([
+            { id: 'm1', interval: '1m', side: 'no', start_ms: start, end_ms: start + 1000 * 60_000 - 1, limit: 1000 },
+            { id: 'm1', interval: '1m', side: 'no', start_ms: start + 1000 * 60_000, end_ms: start + 1500 * 60_000, limit: 1000 },
+        ]);
+        callApi.mockClear();
+        await exchange.fetchOHLCV('m1:yes', { resolution: '1h' });
+        expect(callApi.mock.calls[0][1]).toEqual({ id: 'm1', interval: '1h', side: 'yes' });
+        await expect(exchange.fetchOHLCV('m1:yes', { resolution: '2h' })).rejects.toThrow(ValidationError);
     });
 
     it('places a limit order with the exact signed body', async () => {

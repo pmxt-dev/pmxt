@@ -47,7 +47,6 @@ import {
     intervalToMs,
     isOnTickGrid,
     parseOutcomeId,
-    priceHistoryRangeFor,
     tickSizeAt,
     toDecimalString,
     unwrap,
@@ -312,16 +311,12 @@ export class PredictAsiaXExchange extends PredictionMarketExchange {
         }
         const { marketId, side } = parseOutcomeId(outcomeId);
         const intervalMs = intervalToMs(params.resolution);
-        const now = Date.now();
-        const endMs = params.end ? params.end.getTime() : now;
+        const endMs = params.end ? params.end.getTime() : undefined;
         let startMs = params.start ? params.start.getTime() : undefined;
-        if (startMs === undefined && params.limit) startMs = endMs - params.limit * intervalMs;
-        const range = priceHistoryRangeFor(now - (startMs ?? now - 86_400_000));
-        const points = await this.fetcher.fetchRawPriceHistory(marketId, range);
-        let candles = this.normalizer.normalizeOHLCV(points, side, intervalMs)
-            .filter((c) => c.timestamp <= endMs && (startMs === undefined || c.timestamp + intervalMs > startMs));
-        if (params.limit) candles = candles.slice(-params.limit);
-        return candles;
+        if (startMs === undefined && params.limit) startMs = (endMs ?? Date.now()) - params.limit * intervalMs;
+        const rows = await this.fetcher.fetchRawCandles(marketId, side, params.resolution, startMs, endMs);
+        const candles = this.normalizer.normalizeOHLCV(rows);
+        return params.limit ? candles.slice(-params.limit) : candles;
     }
 
     async fetchOrderBook(outcomeId: string, limit?: number, params?: FetchOrderBookParams): Promise<OrderBook> {

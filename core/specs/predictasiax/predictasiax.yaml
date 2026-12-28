@@ -295,19 +295,47 @@ paths:
           type: string
           pattern: ^[A-Za-z0-9_\-]{2,80}$
       operationId: getMarketsBook
-  /v1/markets/{id}/price-history:
+  /v1/markets/{id}/candles:
     get:
-      security: []
       tags:
-      - Data
-      summary: Probability time series (range=1h|6h|1d|7d|30d|90d)
+      - Markets
+      summary: OHLCV candles from a market's trades
+      operationId: getMarketsCandles
+      security: []
       parameters:
       - name: id
         in: path
         required: true
         schema:
           type: string
-      operationId: getMarketsPriceHistory
+          pattern: ^[A-Za-z0-9_\-]{2,128}$
+      - name: interval
+        in: query
+        schema:
+          type: string
+          enum: [1m, 5m, 15m, 30m, 1h, 4h, 1d]
+          default: 1h
+      - name: start_ms
+        in: query
+        schema:
+          type: integer
+      - name: end_ms
+        in: query
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 300
+      - name: side
+        in: query
+        schema:
+          type: string
+          enum: ['yes', 'no']
+          default: 'yes'
   /v1/markets/{id}/trades:
     get:
       tags:

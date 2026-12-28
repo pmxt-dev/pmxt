@@ -2,22 +2,25 @@ import { MarketFilterParams, TradesParams } from '../../BaseExchange';
 import { MarketNotFound, NotFound } from '../../errors';
 import {
     PaxRawBook,
+    PaxRawCandle,
     PaxRawEvent,
     PaxRawFill,
     PaxRawMarket,
     PaxRawOrder,
     PaxRawPosition,
-    PaxRawPricePoint,
     PaxRawTrade,
     PaxRawBalanceRow,
 } from './normalizer';
 import {
+    CANDLES_PAGE_LIMIT,
     MARKETS_PAGE_LIMIT,
     MAX_MARKET_PAGES,
     MAX_ORDER_PAGES,
     ORDERS_PAGE_LIMIT,
     TRADES_PAGE_LIMIT,
+    intervalToMs,
     unwrap,
+    PaxSide,
 } from './utils';
 
 /** A signed private request: the exact query and body bytes are what gets signed and sent. */
@@ -102,10 +105,26 @@ export class PredictAsiaXFetcher {
         return unwrap(await this.ctx.callApi('getMarketsBook', { id: marketId })) ?? {};
     }
 
-    async fetchRawPriceHistory(marketId: string, range: string): Promise<PaxRawPricePoint[]> {
-        const data = unwrap(await this.ctx.callApi('getMarketsPriceHistory', { id: marketId, range }));
-        if (Array.isArray(data)) return data;
-        return Array.isArray(data?.points) ? data.points : (Array.isArray(data?.history) ? data.history : []);
+    /**
+     * A market's candles, oldest first. With `startMs` the range up to `endMs` is read in calls of at most 1000
+     * candles; without it, the venue's most recent candles before `endMs` (or now).
+     */
+    async fetchRawCandles(marketId: string, side: PaxSide, interval: string, startMs?: number, endMs?: number): Promise<PaxRawCandle[]> {
+        const read = async (query: Record<string, any>): Promise<PaxRawCandle[]> => {
+            const data = unwrap(await this.ctx.callApi('getMarketsCandles', { id: marketId, interval, side, ...query })) ?? {};
+            return Array.isArray(data.candles) ? data.candles : [];
+        };
+        if (startMs === undefined) return read(endMs === undefined ? {} : { end_ms: endMs });
+        const intervalMs = intervalToMs(interval);
+        const end = endMs ?? Date.now();
+        const out: PaxRawCandle[] = [];
+        // Buckets are aligned to UTC, so every call starts on a bucket boundary.
+        for (let from = startMs - (startMs % intervalMs); from <= end; from += CANDLES_PAGE_LIMIT * intervalMs) {
+            // The bucket that holds end_ms is included.
+            const to = Math.min(from + CANDLES_PAGE_LIMIT * intervalMs - 1, end);
+            out.push(...await read({ start_ms: from, end_ms: to, limit: CANDLES_PAGE_LIMIT }));
+        }
+        return out;
     }
 
     /** A market's trades, newest first, paged until `limit` trades or the start of the window. */

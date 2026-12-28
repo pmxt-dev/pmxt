@@ -9,7 +9,8 @@ export const QUOTE_CURRENCY = 'USDT';
 
 /** GET /v1/markets serves at most 100 markets per page. */
 export const MARKETS_PAGE_LIMIT = 100;
-export const MAX_MARKET_PAGES = 20;
+/** A safety bound only: the list is read until the venue returns no next cursor. */
+export const MAX_MARKET_PAGES = 1000;
 /** GET /v1/orders and GET /v1/fills serve at most 200 rows per page. */
 export const ORDERS_PAGE_LIMIT = 200;
 export const MAX_ORDER_PAGES = 10;
@@ -149,38 +150,21 @@ export function unwrap<T = any>(response: any): T {
     return response as T;
 }
 
-/** Parses an interval such as "1m", "15m", "1h", "4h", "1d" or "30s" into milliseconds. */
+/** Candle intervals GET /v1/markets/{id}/candles serves. */
+export const CANDLE_INTERVALS: ReadonlyArray<string> = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+/** GET /v1/markets/{id}/candles serves at most 1000 candles per call. */
+export const CANDLES_PAGE_LIMIT = 1000;
+
+/** Length in milliseconds of a candle interval the venue serves; any other resolution is refused. */
 export function intervalToMs(resolution: string): number {
-    const match = /^(\d+)([smhd])$/.exec(String(resolution ?? '').trim());
-    if (!match) {
+    const interval = String(resolution ?? '').trim();
+    if (!CANDLE_INTERVALS.includes(interval)) {
         throw new ValidationError(
-            `Invalid resolution "${resolution}". Use a value like 1m, 5m, 15m, 1h, 4h or 1d.`,
+            `Invalid resolution "${resolution}". Use one of ${CANDLE_INTERVALS.join(', ')}.`,
             'resolution',
             'PredictAsiaX',
         );
     }
-    const n = Number(match[1]);
-    const unit = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 }[match[2] as 's' | 'm' | 'h' | 'd'];
-    if (n <= 0) {
-        throw new ValidationError(`Invalid resolution "${resolution}".`, 'resolution', 'PredictAsiaX');
-    }
-    return n * unit;
-}
-
-/** Price-history ranges the venue serves, shortest first. */
-export const PRICE_HISTORY_RANGES: ReadonlyArray<{ range: string; spanMs: number }> = [
-    { range: '1h', spanMs: 3_600_000 },
-    { range: '6h', spanMs: 21_600_000 },
-    { range: '1d', spanMs: 86_400_000 },
-    { range: '7d', spanMs: 604_800_000 },
-    { range: '30d', spanMs: 2_592_000_000 },
-    { range: '90d', spanMs: 7_776_000_000 },
-];
-
-/** Smallest served range that covers `spanMs` (the longest one when none does). */
-export function priceHistoryRangeFor(spanMs: number): string {
-    for (const r of PRICE_HISTORY_RANGES) {
-        if (spanMs <= r.spanMs) return r.range;
-    }
-    return PRICE_HISTORY_RANGES[PRICE_HISTORY_RANGES.length - 1].range;
+    const unit = { m: 60_000, h: 3_600_000, d: 86_400_000 }[interval.slice(-1) as 'm' | 'h' | 'd'];
+    return Number(interval.slice(0, -1)) * unit;
 }

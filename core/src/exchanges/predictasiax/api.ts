@@ -1,6 +1,6 @@
 /**
  * Auto-generated from core/specs/predictasiax/predictasiax.yaml
- * Generated at: 2026-12-05T14:31:57.090Z
+ * Generated at: 2026-12-28T04:47:01.044Z
  * Do not edit manually -- run "npm run fetch:openapi" to regenerate.
  */
 export const predictasiaxApiSpec = {
@@ -383,24 +383,78 @@ export const predictasiaxApiSpec = {
                 "operationId": "getMarketsBook"
             }
         },
-        "/v1/markets/{id}/price-history": {
+        "/v1/markets/{id}/candles": {
             "get": {
-                "security": [],
                 "tags": [
-                    "Data"
+                    "Markets"
                 ],
-                "summary": "Probability time series (range=1h|6h|1d|7d|30d|90d)",
+                "summary": "OHLCV candles from a market's trades",
+                "operationId": "getMarketsCandles",
+                "security": [],
                 "parameters": [
                     {
                         "name": "id",
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_\\-]{2,128}$"
+                        }
+                    },
+                    {
+                        "name": "interval",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "1m",
+                                "5m",
+                                "15m",
+                                "30m",
+                                "1h",
+                                "4h",
+                                "1d"
+                            ],
+                            "default": "1h"
+                        }
+                    },
+                    {
+                        "name": "start_ms",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "end_ms",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "default": 300
+                        }
+                    },
+                    {
+                        "name": "side",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "yes",
+                                "no"
+                            ],
+                            "default": "yes"
                         }
                     }
-                ],
-                "operationId": "getMarketsPriceHistory"
+                ]
             }
         },
         "/v1/markets/{id}/trades": {

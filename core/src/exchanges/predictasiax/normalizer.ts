@@ -86,9 +86,14 @@ export interface PaxRawBook {
     as_of_ms?: number;
 }
 
-export interface PaxRawPricePoint {
-    time: number;
-    probability: number | string;
+/** A candle from GET /v1/markets/{id}/candles, priced in the outcome that was asked for. */
+export interface PaxRawCandle {
+    start_ms: number;
+    open: string | number;
+    high: string | number;
+    low: string | number;
+    close: string | number;
+    volume: string | number;
 }
 
 /** A public trade from GET /v1/markets/{id}/trades: the taker's order, priced in that order's outcome. */
@@ -301,35 +306,19 @@ export class PredictAsiaXNormalizer {
     }
 
     // ------------------------------------------------------------------------
-    // Price history and trades
+    // Candles and trades
     // ------------------------------------------------------------------------
 
-    /**
-     * Candles from the probability series (YES price; NO = 1 - YES). Each point is a price observation; the venue
-     * series carries no volume, so candles have none.
-     */
-    normalizeOHLCV(points: PaxRawPricePoint[], side: PaxSide, intervalMs: number): PriceCandle[] {
-        const sorted = [...(points ?? [])]
-            .filter((p) => p && Number.isFinite(Number(p.time)) && Number.isFinite(Number(p.probability)))
-            .sort((a, b) => Number(a.time) - Number(b.time));
-        const candles: PriceCandle[] = [];
-        let current: PriceCandle | undefined;
-        for (const point of sorted) {
-            const t = Number(point.time);
-            const yes = Number(point.probability);
-            const price = roundPrice(side === 'yes' ? yes : 1 - yes);
-            const bucket = t - (t % intervalMs);
-            if (!current || current.timestamp !== bucket) {
-                if (current) candles.push(current);
-                current = { timestamp: bucket, open: price, high: price, low: price, close: price };
-            } else {
-                current.high = Math.max(current.high, price);
-                current.low = Math.min(current.low, price);
-                current.close = price;
-            }
-        }
-        if (current) candles.push(current);
-        return candles;
+    /** Candles built from the market's trades; the volume is in shares. */
+    normalizeOHLCV(candles: PaxRawCandle[]): PriceCandle[] {
+        return (candles ?? []).map((c) => ({
+            timestamp: Number(c.start_ms),
+            open: toNumber(c.open),
+            high: toNumber(c.high),
+            low: toNumber(c.low),
+            close: toNumber(c.close),
+            volume: toNumber(c.volume),
+        }));
     }
 
     /**

@@ -25,7 +25,7 @@ import { FetcherContext } from '../interfaces';
 import { type Hex } from 'viem';
 
 import { HunchAuth, HunchCredentials } from './auth';
-import { HunchFetcher } from './fetcher';
+import { HunchFetcher, type HunchRawReadiness } from './fetcher';
 import { HunchNormalizer } from './normalizer';
 import { HunchWebSocket } from './websocket';
 import { hunchErrorMapper } from './errors';
@@ -193,6 +193,12 @@ export class HunchExchange extends PredictionMarketExchange {
     };
 
     private readonly auth: HunchAuth;
+    // defineImplicitApi installs this GET at runtime. A class field would shadow it.
+    declare readonly checkWallet: (params: { address: string }) => Promise<{
+        meta: Record<string, unknown>;
+        readiness: HunchRawReadiness;
+    }>;
+
     private readonly fetcher: HunchFetcher;
     private readonly normalizer: HunchNormalizer;
     private readonly hunchBaseUrl: string;

@@ -598,6 +598,26 @@ class Position:
     """Raw venue-specific payload, when available."""
 
 
+class HunchFunding(TypedDict):
+    network: Literal["base"]
+    usdcAddress: str
+    docsUrl: str
+
+
+class HunchWalletReadiness(TypedDict):
+    """Hunch funding guidance. Unknown balance and eligibility stay nullable."""
+
+    wallet: str
+    usdcBalanceUsd: Optional[float]
+    canBetMin: Optional[bool]
+    minBetUsd: float
+    simpleTierMaxUsd: float
+    gasNeeded: Literal[False]
+    reason: str
+    funding: HunchFunding
+    hint: Optional[str]
+
+
 @dataclass
 class Balance:
     """Account balance."""

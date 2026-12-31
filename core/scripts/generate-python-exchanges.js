@@ -15,6 +15,15 @@ const INIT_PATH = path.join(__dirname, '../../sdks/python/pmxt/__init__.py');
 // Python-specific overrides that cannot be derived from app.ts alone.
 // Keep this list minimal — only add entries when the generated default is wrong.
 const OVERRIDES = {
+    hunch: {
+        methods: [
+            [
+                '    def check_wallet(self, address: str) -> HunchWalletReadiness:',
+                '        """Read Base USDC funding guidance without placing an order."""',
+                '        return self.call_api("checkWallet", {"address": address})["readiness"]',
+            ].join('\n'),
+        ],
+    },
     polymarket: {
         // The Python SDK defaults to gnosis-safe to match historical behaviour.
         defaults: { signature_type: '"gnosis-safe"' },
@@ -283,6 +292,7 @@ const header = [
     'from typing import Any, Dict, Optional',
     '',
     'from .client import Exchange',
+    'from .models import HunchWalletReadiness',
     '',
     '',
 ].join('\n');

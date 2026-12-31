@@ -92,6 +92,21 @@ describe("raiseFromResponse status mapping", () => {
     await expectRaises(NoLiquidity, () => raiseFromResponse(r));
   });
 
+  it.each(["", "   ", JSON.stringify(""), JSON.stringify(" \t ")])(
+    "falls back to the HTTP status for a blank body %p",
+    async (body) => {
+      const r = makeResponse(502, body);
+      const err = await expectRaises(HostedTradingError, () => raiseFromResponse(r));
+      expect(err.detail).toBe("HTTP 502");
+    },
+  );
+
+  it("preserves the 401 error type for a blank detail", async () => {
+    const r = makeResponse(401, { detail: "   " });
+    const err = await expectRaises(InvalidApiKey, () => raiseFromResponse(r));
+    expect(err.detail).toBe("HTTP 401");
+  });
+
   it("500 with unrecognised detail → HostedTradingError fallback", async () => {
     const r = makeResponse(500, { detail: "internal server error" });
     const err = await expectRaises(HostedTradingError, () => raiseFromResponse(r));

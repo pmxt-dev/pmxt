@@ -195,6 +195,10 @@ export async function raiseFromResponse(response: Response): Promise<never> {
         }
     }
 
+    if (!detail.trim()) {
+        detail = `HTTP ${status}`;
+    }
+
     if (status === 401) {
         throw new InvalidApiKey(status, detail);
     }

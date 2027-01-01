@@ -12,10 +12,11 @@ async function main() {
 
     const client = new Hunch({ autoStartServer: false });
     const result = await client.checkWallet(address);
-    const { canBetMin, usdcBalanceUsd, minBetUsd, funding } = result;
+    const { wallet, canBetMin, usdcBalanceUsd, minBetUsd, funding } = result ?? {};
 
-    if (result.wallet.toLowerCase() !== address.toLowerCase() || canBetMin == null ||
-        usdcBalanceUsd == null || !Number.isFinite(usdcBalanceUsd) || !Number.isFinite(minBetUsd)) {
+    if (typeof wallet !== "string" || wallet.toLowerCase() !== address.toLowerCase() ||
+        canBetMin == null || usdcBalanceUsd == null || !Number.isFinite(usdcBalanceUsd) ||
+        usdcBalanceUsd < 0 || !Number.isFinite(minBetUsd)) {
         console.log("Readiness is unknown. Check the balance again before funding.");
         return;
     }

@@ -3717,6 +3717,19 @@ export class Rain extends Exchange {
 }
 
 
+/** The Hunch readiness endpoint can return an unknown balance or eligibility. */
+export interface HunchWalletReadiness {
+    wallet: string;
+    usdcBalanceUsd: number | null;
+    canBetMin: boolean | null;
+    minBetUsd: number;
+    simpleTierMaxUsd: number;
+    gasNeeded: false;
+    reason: string;
+    funding: { network: "base"; usdcAddress: string; docsUrl: string };
+    hint: string | null;
+}
+
 /**
  * Hunch exchange client.
  *
@@ -3726,6 +3739,12 @@ export class Rain extends Exchange {
 export class Hunch extends Exchange {
     constructor(options: ExchangeOptions = {}) {
         super("hunch", options);
+    }
+
+    /** Read Base USDC funding guidance for a public address without placing an order. */
+    async checkWallet(address: string): Promise<HunchWalletReadiness> {
+        const { readiness } = await this.callApi("checkWallet", { address });
+        return readiness;
     }
 }
 

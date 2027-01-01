@@ -6,6 +6,7 @@
 from typing import Any, Dict, Optional
 
 from .client import Exchange
+from .models import HunchWalletReadiness
 
 class Polymarket(Exchange):
     """Polymarket exchange client."""
@@ -696,6 +697,10 @@ class Hunch(Exchange):
             signer=signer,
             websocket=websocket,
         )
+
+    def check_wallet(self, address: str) -> HunchWalletReadiness:
+        """Read Base USDC funding guidance without placing an order."""
+        return self.call_api("checkWallet", {"address": address})["readiness"]
 
 
 class Mock(Exchange):
